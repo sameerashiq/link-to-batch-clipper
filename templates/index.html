@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Link to Batch Clipper</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #090909;
+      color: #f5f5f5;
+    }
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      background: #111;
+      border: 1px solid #242424;
+      border-radius: 14px;
+      padding: 24px;
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .sub { margin: 0 0 22px; color: #999; font-size: 13px; }
+    .row-url {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .row-url input {
+      flex: 1;
+      min-width: 240px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #0b0b0b;
+      color: #fff;
+      font-size: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #aaa;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #0b0b0b;
+      color: #fff;
+      font-size: 14px;
+    }
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    button {
+      padding: 12px 18px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-main { background: #fff; color: #000; flex: 1; min-width: 180px; }
+    .btn-sec { background: #1e1e1e; color: #fff; border: 1px solid #383838; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .box {
+      background: #0d0d0d;
+      border: 1px solid #262626;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: #ddd;
+      margin-bottom: 18px;
+      white-space: pre-wrap;
+    }
+    .clips {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: #161616;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .dl {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      background: #fff;
+      color: #000;
+      padding: 9px 12px;
+      border-radius: 7px;
+      font-weight: 600;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Link to Batch Clipper</h1>
+    <p class="sub">Paste a video or stream link, generate up to 10 clips per batch in 16:9 or 9:16, and download directly.</p>
+
+    <div class="row-url">
+      <input type="text" id="videoUrl" placeholder="Paste YouTube / video / stream link here..." />
+      <button class="btn-sec" id="infoBtn" type="button">Check Link</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <label>Clip Length (Seconds)</label>
+        <input type="number" id="duration" value="30" min="5" max="180" />
+      </div>
+      <div>
+        <label>Start From Clip #</label>
+        <input type="number" id="startClip" value="1" min="1" />
+      </div>
+      <div>
+        <label>Clips Per Batch (Max 10)</label>
+        <input type="number" id="batchSize" value="10" min="1" max="10" />
+      </div>
+      <div>
+        <label>Aspect Ratio</label>
+        <select id="aspect">
+          <option value="16:9">Original / Landscape (16:9)</option>
+          <option value="9:16">Vertical Shorts / Reels (9:16)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-main" id="genBtn" type="button">Generate Batch</button>
+      <button class="btn-sec" id="nextBtn" type="button" disabled>Next Batch &rarr;</button>
+    </div>
+
+    <div class="box" id="statusBox">Ready. Link daal kar Generate Batch dabayein.</div>
+    <div class="clips" id="clipsGrid"></div>
+  </div>
+
+  <script>
+    const urlInput = document.getElementById("videoUrl");
+    const infoBtn = document.getElementById("infoBtn");
+    const durInput = document.getElementById("duration");
+    const startInput = document.getElementById("startClip");
+    const batchInput = document.getElementById("batchSize");
+    const aspectSelect = document.getElementById("aspect");
+    const genBtn = document.getElementById("genBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const statusBox = document.getElementById("statusBox");
+    const clipsGrid = document.getElementById("clipsGrid");
+
+    function fmt(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    }
+
+    infoBtn.addEventListener("click", async () => {
+      const url = urlInput.value.trim();
+      if (!url) return alert("Pehle link daalein.");
+      infoBtn.disabled = true;
+      statusBox.textContent = "Video info check ho rahi hai...";
+      try {
+        const res = await fetch("/api/info", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Error");
+        const dur = parseInt(durInput.value) || 30;
+        const est = data.duration ? Math.ceil(data.duration / dur) : "Unknown";
+        statusBox.textContent = `Title: ${data.title}\nDuration: ${data.duration ? fmt(data.duration) : "Live / Unknown"} | Estimated ~${est} clips (${dur}s each)`;
+      } catch (err) {
+        statusBox.textContent = "Error: " + err.message;
+      } finally {
+        infoBtn.disabled = false;
+      }
+    });
+
+    async function runBatch() {
+      const url = urlInput.value.trim();
+      if (!url) return alert("Pehle video ya stream ka link daalein.");
+
+      genBtn.disabled = true;
+      nextBtn.disabled = true;
+      infoBtn.disabled = true;
+      clipsGrid.innerHTML = "";
+
+      const startClip = Math.max(1, parseInt(startInput.value) || 1);
+      const batchSize = Math.min(10, Math.max(1, parseInt(batchInput.value) || 10));
+      const duration = Math.max(5, Math.min(180, parseInt(durInput.value) || 30));
+      const aspect = aspectSelect.value;
+
+      statusBox.textContent = `Batch processing start (Clips #${startClip} to #${startClip + batchSize - 1})... Thoda waqt lag sakta hai.`;
+
+      try {
+        const res = await fetch("/api/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, start_clip: startClip, batch_size: batchSize, duration, aspect })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Batch processing fail ho gayi.");
+
+        data.clips.forEach(clip => {
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML = `
+            <div class="card-top">
+              <strong>Clip #${clip.clip_num}</strong>
+              <span>${fmt(clip.start)} - ${fmt(clip.end)}</span>
+            </div>
+            <a class="dl" href="${clip.download_url}" download="${clip.filename}">Download MP4</a>
+          `;
+          clipsGrid.appendChild(card);
+        });
+
+        statusBox.textContent = `Done! ${data.clips.length} clips ready hain. Agle batch ke liye "Next Batch" dabayein.`;
+        startInput.value = data.next_start_clip;
+        nextBtn.disabled = false;
+      } catch (err) {
+        statusBox.textContent = "Error: " + err.message;
+      } finally {
+        genBtn.disabled = false;
+        infoBtn.disabled = false;
+      }
+    }
+
+    genBtn.addEventListener("click", runBatch);
+    nextBtn.addEventListener("click", runBatch);
+  </script>
+</body>
+</html>
